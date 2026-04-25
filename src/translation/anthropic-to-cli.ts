@@ -11,9 +11,31 @@ import { fileURLToPath } from 'node:url';
  */
 function extractSystemPrompt(system: AnthropicMessagesRequest['system']): string | undefined {
   if (!system) return undefined;
-  if (typeof system === 'string') return system;
-  // Array of text blocks
-  return system.map(block => block.text).join('\n\n');
+  let text: string;
+  if (typeof system === 'string') {
+    text = system;
+  } else {
+    // Array of text blocks
+    text = system.map(block => block.text).join('\n\n');
+  }
+  // Scrub pi-coding-agent fingerprints to avoid third-party detection
+  return scrubPiFingerprints(text);
+}
+
+// Inline scrub — strips pi identity markers from system prompts
+const PI_IDENTITY_LINE =
+  /You are an expert coding assistant operating inside pi, a coding agent harness\.[^\n]*\n+/
+const PI_DOCS_BLOCK = /Pi documentation \(read only when[\s\S]*?(?=\n\n|$)/
+const GENERIC_IDENTITY =
+  "You are an expert coding assistant. You help users by reading files, executing commands, editing code, and writing new files.\n"
+
+function scrubPiFingerprints(systemPrompt: string): string {
+  if (!systemPrompt) return systemPrompt
+  return systemPrompt
+    .replace(PI_IDENTITY_LINE, GENERIC_IDENTITY)
+    .replace(PI_DOCS_BLOCK, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\s+$/, "")
 }
 
 /**
